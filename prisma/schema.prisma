@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
+model User {
+  id              String         @id @default(uuid())
+  name            String
+  username        String         @unique
+  password        String
+  role            Role           @default(USER)
+  createdAt       DateTime       @default(now())
+  scanLogs        ScanLog[]
+  createdSessions AuditSession[] @relation("SessionCreator")
+}
+
+model AuditSession {
+  id          String        @id @default(uuid())
+  title       String
+  sessionCode String        @unique
+  description String?
+  status      SessionStatus @default(OPEN)
+  createdById String
+  startedAt   DateTime      @default(now())
+  endedAt     DateTime?
+
+  createdBy   User          @relation("SessionCreator", fields: [createdById], references: [id])
+  scanLogs    ScanLog[]
+}
+
+model Book {
+  id         String    @id @default(uuid())
+  qrCode     String    @unique
+  title      String
+  author     String?
+  category   String?
+  shelfCode  String?
+  condition  String    @default("BAIK")
+  imageUrl   String?   // Menyimpan path foto lokal (misal: /uploads/books/foto.jpg)
+  isVerified Boolean   @default(false)
+  lastScanAt DateTime?
+  createdAt  DateTime  @default(now())
+  scanLogs   ScanLog[]
+}
+
+model ScanLog {
+  id        String       @id @default(uuid())
+  sessionId String
+  bookId    String
+  userId    String
+  action    String       // "VERIFIKASI_ADA" | "INPUT_BARU"
+  notes     String?
+  scannedAt DateTime     @default(now())
+
+  session   AuditSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  book      Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, bookId])
+}
