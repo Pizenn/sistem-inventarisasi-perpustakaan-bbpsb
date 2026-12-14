@@ -51,7 +51,7 @@ model Book {
   category   String?
   shelfCode  String?
   condition  String    @default("BAIK")
-  imageUrl   String?   // Menyimpan path foto lokal (misal: /uploads/books/foto.jpg)
+  imageUrl   String?   // URL Cloudinary (https://...) atau path relatif lama
   isVerified Boolean   @default(false)
   lastScanAt DateTime?
   createdAt  DateTime  @default(now())

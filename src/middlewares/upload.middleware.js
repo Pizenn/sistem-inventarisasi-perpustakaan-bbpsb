@@ -1,46 +1,99 @@
+import dotenv from 'dotenv';
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
+import { v2 as cloudinary } from 'cloudinary';
+import { CloudinaryStorage } from 'multer-storage-cloudinary';
 
-// Pastikan folder penyimpanan uploads/books selalu tersedia secara otomatis
-const uploadDir = path.resolve('uploads', 'books');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+dotenv.config();
 
-// Konfigurasi disk storage dengan penamaan unik
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const timestamp = Date.now();
-    const random = Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    cb(null, `book-${timestamp}-${random}${ext}`);
-  },
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-// Filter jenis file (hanya jpeg, jpg, png, webp)
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: async () => ({
+    folder: 'inventaris-perpus',
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+    resource_type: 'image',
+  }),
+});
+
 const fileFilter = (req, file, cb) => {
   const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Format file tidak didukung! Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan.'), false);
+    cb(
+      new Error('Format file tidak didukung! Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan.'),
+      false
+    );
   }
 };
 
-// Batas ukuran file 3 MB
 const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 3 * 1024 * 1024, // 3 MB
+    fileSize: 3 * 1024 * 1024,
   },
 });
 
-// Middleware wrapper untuk menangani error multer dengan respons bahasa Indonesia yang rapi
+export const resolveUploadedImageUrl = (file) => {
+  if (!file) return null;
+  return file.path || file.secure_url || null;
+};
+
+/**
+ * Mengambil public_id Cloudinary dari URL aman.
+ * Contoh: https://res.cloudinary.com/<cloud>/image/upload/v123/inventaris-perpus/file.jpg
+ */
+export const extractCloudinaryPublicId = (imageUrl) => {
+  if (!imageUrl || typeof imageUrl !== 'string') return null;
+  if (!/^https?:\/\//i.test(imageUrl)) return null;
+
+  try {
+    const clean = imageUrl.split('?')[0].split('#')[0];
+    const hostname = new URL(clean).hostname;
+    if (!hostname.endsWith('cloudinary.com') && !hostname.endsWith('cloudinary.net')) {
+      return null;
+    }
+
+    const marker = '/upload/';
+    const index = clean.indexOf(marker);
+    if (index === -1) return null;
+
+    const segments = clean
+      .slice(index + marker.length)
+      .split('/')
+      .filter(Boolean);
+    const versionIndex = segments.findIndex((segment) => /^v\d+$/.test(segment));
+    const idSegments = versionIndex >= 0 ? segments.slice(versionIndex + 1) : segments;
+    if (idSegments.length === 0) return null;
+
+    const publicId = idSegments.join('/').replace(/\.[a-zA-Z0-9]+$/, '');
+    return publicId || null;
+  } catch {
+    return null;
+  }
+};
+
+export const deleteCloudinaryImage = (imageUrl) => {
+  try {
+    const publicId = extractCloudinaryPublicId(imageUrl);
+    if (!publicId) return;
+
+    cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true }, (error) => {
+      if (error) {
+        console.error('Gagal menghapus foto lama di Cloudinary:', error.message || error);
+      }
+    });
+  } catch (error) {
+    console.error('Gagal menghapus foto lama di Cloudinary:', error.message);
+  }
+};
+
 export const uploadSingleImage = (fieldName = 'image') => {
   return (req, res, next) => {
     const uploadMiddleware = upload.single(fieldName);

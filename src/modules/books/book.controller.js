@@ -1,21 +1,5 @@
-import fs from 'fs';
-import path from 'path';
 import prisma from '../../config/prisma.js';
-
-// Helper untuk menghapus file gambar lama dari disk jika diganti
-const deleteOldImageFile = (imageUrl) => {
-  if (!imageUrl) return;
-  try {
-    // imageUrl formatnya misalnya: /uploads/books/book-12345.jpg
-    const relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
-    const fullPath = path.resolve(relativePath);
-    if (fs.existsSync(fullPath)) {
-      fs.unlinkSync(fullPath);
-    }
-  } catch (err) {
-    console.error('Gagal menghapus file foto lama:', err.message);
-  }
-};
+import { deleteCloudinaryImage, resolveUploadedImageUrl } from '../../middlewares/upload.middleware.js';
 
 // 1. Statistik Ringkas Halaman Home
 export const getStats = async (req, res) => {
@@ -159,10 +143,9 @@ export const verifyExistingBook = async (req, res) => {
     // Ambil data buku lama untuk cek apakah ada foto lama yang perlu dihapus
     const currentBook = await prisma.book.findUnique({ where: { id: bookId } });
 
-    // Tentukan URL foto baru (jika ada file diunggah via multer)
     let newImageUrl = undefined;
     if (req.file) {
-      newImageUrl = `/uploads/books/${req.file.filename}`;
+      newImageUrl = resolveUploadedImageUrl(req.file);
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -197,9 +180,8 @@ export const verifyExistingBook = async (req, res) => {
       return { updatedBook, log };
     });
 
-    // Jika berhasil update dan ada file foto baru, hapus foto lama dari disk
     if (newImageUrl && currentBook?.imageUrl && currentBook.imageUrl !== newImageUrl) {
-      deleteOldImageFile(currentBook.imageUrl);
+      deleteCloudinaryImage(currentBook.imageUrl);
     }
 
     res.json(result);
@@ -221,10 +203,9 @@ export const registerAndScanBook = async (req, res) => {
       return res.status(400).json({ message: 'Sesi sudah ditutup.' });
     }
 
-    // Tentukan URL foto baru dari upload multer (atau fallback photo string)
     let finalImageUrl = null;
     if (req.file) {
-      finalImageUrl = `/uploads/books/${req.file.filename}`;
+      finalImageUrl = resolveUploadedImageUrl(req.file);
     } else if (photo) {
       finalImageUrl = photo;
     }
@@ -316,7 +297,7 @@ export const updateBook = async (req, res) => {
 
     let newImageUrl = undefined;
     if (req.file) {
-      newImageUrl = `/uploads/books/${req.file.filename}`;
+      newImageUrl = resolveUploadedImageUrl(req.file);
       data.imageUrl = newImageUrl;
     } else if (photo !== undefined) {
       data.imageUrl = photo;
@@ -327,9 +308,8 @@ export const updateBook = async (req, res) => {
       data,
     });
 
-    // Jika ganti foto baru dari upload, hapus foto lama dari disk
     if (newImageUrl && currentBook?.imageUrl && currentBook.imageUrl !== newImageUrl) {
-      deleteOldImageFile(currentBook.imageUrl);
+      deleteCloudinaryImage(currentBook.imageUrl);
     }
 
     res.json(updated);
