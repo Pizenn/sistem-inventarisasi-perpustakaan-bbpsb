@@ -104,7 +104,7 @@ export default function MainLayout() {
       </aside>
 
       {/* Konten Utama */}
-      <main className="flex-1 md:pl-64 pb-28 md:pb-8">
+      <main className="flex-1 md:pl-64 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -116,7 +116,7 @@ export default function MainLayout() {
       </main>
 
       {/* Bottom Navigation Mobile (Gaya QRIS M-Banking) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/90 px-2 pb-2 pt-1 flex items-end justify-between z-40 shadow-lg">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 flex items-end justify-between z-40 shadow-lg">
         {/* Navigasi Kiri */}
         <div className="flex-1 flex justify-around items-center">
           {leftItems.map((item) => (

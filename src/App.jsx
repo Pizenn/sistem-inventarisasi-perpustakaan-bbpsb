@@ -10,12 +10,14 @@ import ScannerPage from '@/features/scanner/ScannerPage';
 import BooksPage from '@/features/books/BooksPage';
 import SessionsManagePage from '@/features/admin/SessionsManagePage';
 import UsersManagePage from '@/features/admin/UsersManagePage';
+import InstallPrompt from '@/components/InstallPrompt';
 
 export default function App() {
   return (
     <AuthProvider>
       <SessionProvider>
         <BrowserRouter>
+          <InstallPrompt />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
 
